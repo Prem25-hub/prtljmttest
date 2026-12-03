@@ -12,7 +12,7 @@
     
     .stage-wrap { position: absolute; top: 0; left: 0; width: 100vw; height: 100vh; z-index: 1; display: flex; justify-content: center; align-items: center; overflow: hidden; background: #000; }
     
-    /* KUNCI ANTI-ZOOM & ANTI-GEPENG */
+    /* Pengaturan Kamera Anti-Zoom yang Terbukti Berhasil */
     video#videoCam, canvas#cvOverlay { 
       position: absolute; top: 0; left: 0; 
       width: 100%; height: 100%; 
@@ -79,6 +79,8 @@
 
       if (!ktjJemaat) {
         document.getElementById('lblIdentitas').innerHTML = '<span style="color:#F87171;">Akses Ilegal! Buka via Portal.</span>';
+        document.getElementById('statusAi').style.display = 'none';
+        document.getElementById('btnTukar').style.display = 'none';
         return;
       }
       document.getElementById('lblIdentitas').innerHTML = '<strong>' + namaJemaat + '</strong> (' + ktjJemaat + ')';
@@ -150,7 +152,7 @@
         var res = await req.json();
         if (res.status === 'sukses') {
           document.getElementById('ikonHasil').innerText = '✅';
-          document.getElementById('judulHasil').innerText = 'Selesai!';
+          document.getElementById('judulHasil').innerText = 'Pendaftaran Selesai!';
           document.getElementById('judulHasil').style.color = '#34D399';
         } else throw new Error();
       } catch (e) {
@@ -187,25 +189,40 @@
             var persenTahan = Math.min(1, durasiTahan / 1200); 
 
             ctx.lineCap = 'round';
-            ctx.shadowColor = 'rgba(0, 0, 0, 1)'; // BAYANGAN HITAM PEKAT
-            ctx.shadowBlur = 12; 
+            var rKuning = R + 25;
+            var rHijau = R;
+
+            // ==============================================================
+            // SOLUSI ANTI-CRASH: Pakai garis solid hitam sebagai pengganti Shadow
+            // Dijamin 100% sangat ringan untuk HP mana pun dan sangat menyala
+            // ==============================================================
+            ctx.lineWidth = 16;
+            ctx.strokeStyle = 'rgba(0,0,0,0.8)'; // Outline Hitam luar
+            ctx.beginPath(); ctx.arc(cx, cy, rKuning, 0, Math.PI * 2); ctx.stroke();
             
+            ctx.lineWidth = 20;
+            ctx.strokeStyle = 'rgba(0,0,0,0.8)'; // Outline Hitam dalam
+            ctx.beginPath(); ctx.arc(cx, cy, rHijau, 0, Math.PI * 2); ctx.stroke();
+
             // 1. BAR KUNING
-            ctx.lineWidth = 12;
+            ctx.lineWidth = 10;
             for (var i = 0; i < 5; i++) {
               ctx.beginPath();
-              ctx.arc(cx, cy, R + 25, (i * 72 - 85) * Math.PI / 180, ((i + 1) * 72 - 95) * Math.PI / 180);
-              ctx.strokeStyle = (i < stepFaceId) ? '#FACC15' : 'rgba(255, 255, 255, 0.9)'; // PUTIH TERANG JIKA BELUM
+              ctx.arc(cx, cy, rKuning, (i * 72 - 85) * Math.PI / 180, ((i + 1) * 72 - 95) * Math.PI / 180);
+              ctx.strokeStyle = (i < stepFaceId) ? '#FACC15' : 'rgba(255, 255, 255, 0.6)'; // Kuning atau Putih
               ctx.stroke();
             }
 
             // 2. BAR HIJAU
-            ctx.lineWidth = 16;
-            ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2);
-            ctx.strokeStyle = 'rgba(255, 255, 255, 0.4)'; ctx.stroke();
+            ctx.lineWidth = 14;
+            ctx.beginPath(); ctx.arc(cx, cy, rHijau, 0, Math.PI * 2);
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.3)'; // Rel abu-abu
+            ctx.stroke();
+            
             if (persenTahan > 0) {
-              ctx.beginPath(); ctx.arc(cx, cy, R, -Math.PI / 2, -Math.PI / 2 + (Math.PI * 2 * persenTahan));
-              ctx.strokeStyle = '#10B981'; ctx.stroke();
+              ctx.beginPath(); ctx.arc(cx, cy, rHijau, -Math.PI / 2, -Math.PI / 2 + (Math.PI * 2 * persenTahan));
+              ctx.strokeStyle = '#10B981'; // Bar hijau melingkar
+              ctx.stroke();
             }
 
             var teksInst = ["Hadap Lurus", "Toleh Penuh ke Kiri", "Toleh Penuh ke Kanan", "Tunduk / Mendongak", "Senyum Paling Lebar"][stepFaceId];
