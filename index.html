@@ -11,17 +11,10 @@
     body { margin: 0; padding: 0; font-family: 'Plus Jakarta Sans', sans-serif; background: #000000; color: #F8FAFC; overflow: hidden; }
     
     .mobile-container { position: relative; width: 100vw; height: 100vh; display: flex; flex-direction: column; justify-content: flex-start; align-items: center; }
-    
-    /* Latar Belakang Hitam Gelap */
     .stage-wrap { position: absolute; top: 0; left: 0; width: 100vw; height: 100vh; z-index: 1; display: flex; justify-content: center; align-items: center; background: #000; overflow: hidden; }
-    
-    /* KUNCI PERBAIKAN: Wadah peluk yang 100% mengikuti bentuk asli kamera */
     .kamera-box { position: relative; line-height: 0; }
     
-    /* Kamera tidak dipaksa melebar, cukup menyesuaikan layar */
     video#videoCam { max-width: 100vw; max-height: 100vh; width: auto; height: auto; }
-    
-    /* Canvas menempel persis seukuran video, mencegah lingkarang gepeng/lonjong */
     canvas.overlay { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; }
     
     .mirror { transform: scaleX(-1); }
@@ -35,7 +28,6 @@
     
     #btnMulai { background: #059669; color: white; border: 2px solid #34D399; padding: 16px; font-size: 18px; font-weight: 800; border-radius: 14px; width: 100%; cursor: pointer; display: none; box-shadow: 0 4px 15px rgba(5, 150, 105, 0.4); }
 
-    /* Tombol Kamera diatur posisinya agar rapi */
     .btn-tukar { position: absolute; top: 120px; right: 20px; background: rgba(30, 41, 59, 0.9); border: 2px solid #3B82F6; color: white; padding: 10px 15px; border-radius: 8px; font-family: 'Plus Jakarta Sans', sans-serif; font-weight: 700; font-size: 12px; cursor: pointer; z-index: 90; box-shadow: 0 4px 10px rgba(0,0,0,0.3); }
 
     .result-screen { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: #0B1120; z-index: 99; display: none; flex-direction: column; justify-content: center; align-items: center; padding: 30px; text-align: center; }
@@ -45,14 +37,12 @@
 
   <div class="mobile-container">
     <div class="stage-wrap">
-      <!-- Wadah Peluk -->
       <div class="kamera-box">
         <video id="videoCam" autoplay muted playsinline class="mirror"></video>
         <canvas id="cvOverlay" class="overlay"></canvas>
       </div>
     </div>
 
-    <!-- Tombol Tukar Kamera -->
     <button class="btn-tukar" id="btnTukar" onclick="tukarKamera()">🔄 TUKAR KAMERA</button>
 
     <div class="top-panel" id="panelAtas">
@@ -79,7 +69,7 @@
   <script>
     var MODEL_URL = 'https://cdn.jsdelivr.net/npm/@vladmandic/face-api/model/';
     var KUNCI_RAHASIA = 'GBI_FACE_ID_KEY_2026';
-    // URL DUMMY 
+    // GANTI DENGAN URL APPS SCRIPT DUMMY MILIKMU
     var APP_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbxWn72Yym-NRx2B0uduS684tK1e9Yz4oiNUPYPz5PZqcGWYRhrrDlnuvpGnQmsJvWu-/exec';
     
     var ktjJemaat = "";
@@ -91,11 +81,11 @@
     var dataVektorSementara = [];
     var waktuTahanPosisi = 0;
     var arahTolehPertama = 0;
-    var animasiCincinRadar = 0;
     var ctxAudio = null;
     
-    var arahKamera = 'user'; // 'user' = depan, 'environment' = belakang
+    var arahKamera = 'user'; 
     var streamKamera = null;
+    var isProcessingAI = false; // KUNCI PERBAIKAN: Mencegah tabrakan/flickering
 
     window.onload = async function() {
       var urlParams = new URLSearchParams(window.location.search);
@@ -119,27 +109,19 @@
       await muatModelAi();
     };
 
-    // FUNGSI KAMERA (TIDAK ADA PAKSAAN RESOLUSI)
     async function nyalakanKameraBebasZoom() {
       var video = document.getElementById('videoCam');
-      if (streamKamera) {
-        streamKamera.getTracks().forEach(track => track.stop());
-      }
+      if (streamKamera) streamKamera.getTracks().forEach(track => track.stop());
       try {
-        // Hanya minta arah kamera, biarkan HP memberikan bentuk video aslinya
         streamKamera = await navigator.mediaDevices.getUserMedia({ 
           video: { facingMode: arahKamera },
           audio: false 
         });
         video.srcObject = streamKamera;
-        
-        if (arahKamera === 'user') {
-          video.classList.add('mirror');
-        } else {
-          video.classList.remove('mirror');
-        }
+        if (arahKamera === 'user') video.classList.add('mirror');
+        else video.classList.remove('mirror');
       } catch (e) {
-        document.getElementById('statusAi').innerHTML = '❌ Akses kamera diblokir. Harap izinkan kamera.';
+        document.getElementById('statusAi').innerHTML = '❌ Akses kamera diblokir.';
         document.getElementById('statusAi').style.color = '#F87171';
       }
     }
@@ -164,7 +146,7 @@
         document.getElementById('btnMulai').style.display = 'block';
         requestAnimationFrame(loopUtamaMobile);
       } catch (err) {
-        st.innerText = '❌ Gagal mengunduh AI. Cek koneksi internet Anda.';
+        st.innerText = '❌ Gagal mengunduh AI.';
         st.style.color = '#F87171';
       }
     }
@@ -191,10 +173,8 @@
         osc.frequency.setValueAtTime(freq || 900, ctxAudio.currentTime);
         gain.gain.setValueAtTime(0.1, ctxAudio.currentTime);
         gain.gain.exponentialRampToValueAtTime(0.001, ctxAudio.currentTime + 0.1);
-        osc.connect(gain);
-        gain.connect(ctxAudio.destination);
-        osc.start();
-        osc.stop(ctxAudio.currentTime + 0.1);
+        osc.connect(gain); gain.connect(ctxAudio.destination);
+        osc.start(); osc.stop(ctxAudio.currentTime + 0.1);
       } catch (e) {}
     }
 
@@ -209,14 +189,10 @@
 
     async function prosesSelesaiDanKirim() {
       modeRegistrasiAktif = false;
-      
       var cv = document.getElementById('cvOverlay');
       cv.getContext('2d').clearRect(0, 0, cv.width, cv.height);
-      
       var video = document.getElementById('videoCam');
-      if (video.srcObject) {
-        video.srcObject.getTracks().forEach(function(track) { track.stop(); });
-      }
+      if (video.srcObject) video.srcObject.getTracks().forEach(track => track.stop());
 
       document.getElementById('panelAtas').style.display = 'none';
       document.getElementById('panelBawah').style.display = 'none';
@@ -224,17 +200,13 @@
       layar.style.display = 'flex';
 
       try {
-        var kumpulanVektor = dataVektorSementara.map(function(d) { return Array.from(d); });
+        var kumpulanVektor = dataVektorSementara.map(d => Array.from(d));
         var vektorTerenkripsi = enkripsiString(JSON.stringify(kumpulanVektor));
         
-        var payload = {
-          ktj: ktjJemaat,
-          vektor: vektorTerenkripsi
-        };
+        var payload = { ktj: ktjJemaat, vektor: vektorTerenkripsi };
 
         var response = await fetch(APP_SCRIPT_URL, {
-          method: 'POST',
-          body: JSON.stringify(payload),
+          method: 'POST', body: JSON.stringify(payload),
           headers: { 'Content-Type': 'text/plain;charset=utf-8' }
         });
         
@@ -245,93 +217,99 @@
           document.getElementById('judulHasil').innerText = 'Pendaftaran Selesai!';
           document.getElementById('pesanHasil').innerText = 'Face ID Anda telah tersimpan dengan aman di server gereja. Anda boleh menutup halaman ini dan kembali ke Portal Jemaat.';
           document.getElementById('judulHasil').style.color = '#34D399';
-        } else {
-          throw new Error(result.pesan || 'Gagal menyimpan ke server');
-        }
+        } else throw new Error(result.pesan);
       } catch (error) {
         document.getElementById('ikonHasil').innerText = '❌';
         document.getElementById('judulHasil').innerText = 'Koneksi Gagal';
-        document.getElementById('pesanHasil').innerText = 'Terjadi kesalahan saat mengirim data. Pastikan internet stabil dan muat ulang halaman ini. Detail: ' + error.message;
         document.getElementById('judulHasil').style.color = '#F87171';
       }
     }
 
+    // FUNGSI UTAMA YANG BEBAS KEDIP
     async function loopUtamaMobile() {
+      if (!aiSiap) return;
+      
+      // Jika AI masih sibuk memproses frame sebelumnya, jangan ditumpuk!
+      if (isProcessingAI) {
+        requestAnimationFrame(loopUtamaMobile);
+        return;
+      }
+      isProcessingAI = true;
+
       var video = document.getElementById('videoCam');
       var cv = document.getElementById('cvOverlay');
       var now = performance.now();
 
-      if (aiSiap && video.readyState >= 2 && video.videoWidth > 0) {
+      if (video.readyState >= 2 && video.videoWidth > 0) {
         var dims = { width: video.videoWidth, height: video.videoHeight };
         faceapi.matchDimensions(cv, dims);
 
         var deteksiList = [];
         try {
           deteksiList = await faceapi
-            .detectAllFaces(video, new faceapi.TinyFaceDetectorOptions({ inputSize: 416, scoreThreshold: 0.45 }))
-            .withFaceLandmarks(true)
-            .withFaceDescriptors();
+            .detectAllFaces(video, new faceapi.TinyFaceDetectorOptions({ inputSize: 224, scoreThreshold: 0.45 }))
+            .withFaceLandmarks(true).withFaceDescriptors();
         } catch (e) {}
 
         var resized = faceapi.resizeResults(deteksiList, dims);
         var ctx = cv.getContext('2d');
         ctx.clearRect(0, 0, cv.width, cv.height);
 
-        // ==========================================================
-        // OVAL SELALU MUNCUL & LINGKARAN SEMPURNA
-        // ==========================================================
         if (modeRegistrasiAktif) {
-          animasiCincinRadar += 0.08;
           var cx = cv.width / 2;
-          var cy = cv.height / 2 - (cv.height * 0.05); // Sedikit di atas tengah
-          var R = Math.min(cv.width, cv.height) * 0.40; // Lingkaran sempurna mengikuti sisi terpendek
+          var cy = cv.height / 2 - (cv.height * 0.05); 
+          var R = Math.min(cv.width, cv.height) * 0.35; 
 
           var durasiTahan = Math.max(0, now - waktuTahanPosisi);
-          var persenTahan = Math.min(1, durasiTahan / 800); 
+          var persenTahan = Math.min(1, durasiTahan / 1200); // 1.2 detik per step
 
-          ctx.save();
-          ctx.fillStyle = 'rgba(0,0,0,0.7)';
-          ctx.fillRect(0, 0, cv.width, cv.height);
-          ctx.globalCompositeOperation = 'destination-out';
-          // Gunakan arc() untuk lingkaran murni yang tidak akan lonjong
-          ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2); ctx.fill();
-          ctx.globalCompositeOperation = 'source-over';
-
-          ctx.lineWidth = 14;
-          ctx.beginPath(); ctx.arc(cx, cy, R + 15, 0, Math.PI * 2); 
-          ctx.strokeStyle = 'rgba(255,255,255,0.1)'; ctx.stroke();
-          
-          if (persenTahan > 0) {
-            var sudutMulai = -Math.PI / 2;
-            var sudutIsi = sudutMulai + (Math.PI * 2 * persenTahan);
-            ctx.beginPath(); ctx.arc(cx, cy, R + 15, sudutMulai, sudutIsi);
-            ctx.strokeStyle = '#10B981'; ctx.stroke();
-          }
-
-          ctx.lineWidth = 6;
           ctx.lineCap = 'round';
+          
+          // ============================================
+          // 1. BAR KUNING: LINGKARAN LUAR (5 POTONG)
+          // ============================================
+          var rKuning = R + 25;
+          ctx.lineWidth = 10;
           for (var i = 0; i < 5; i++) {
             ctx.beginPath();
             var sAwal = (i * 72 - 90 + 5) * Math.PI / 180;
             var sAkhir = ((i + 1) * 72 - 90 - 5) * Math.PI / 180;
-            ctx.arc(cx, cy, R + 34, sAwal, sAkhir);
+            ctx.arc(cx, cy, rKuning, sAwal, sAkhir);
             
-            if (i < stepFaceId) ctx.strokeStyle = '#10B981';
-            else if (i === stepFaceId) ctx.strokeStyle = 'rgba(250, 204, 21, ' + (0.5 + Math.sin(animasiCincinRadar)*0.5) + ')';
-            else ctx.strokeStyle = 'rgba(255,255,255,0.15)';
+            // Kuning menyala jika langkah sudah dilewati
+            if (i < stepFaceId) ctx.strokeStyle = '#FACC15'; 
+            else ctx.strokeStyle = 'rgba(255,255,255,0.15)'; // Gelap jika belum
             ctx.stroke();
           }
-          ctx.restore();
+
+          // ============================================
+          // 2. BAR HIJAU: LINGKARAN DALAM (PROGRES MENAHAN)
+          // ============================================
+          var rHijau = R;
+          ctx.lineWidth = 14;
+          
+          // Rel Abu-abu redup (Jalur bar hijau)
+          ctx.beginPath(); ctx.arc(cx, cy, rHijau, 0, Math.PI * 2);
+          ctx.strokeStyle = 'rgba(255,255,255,0.1)'; ctx.stroke();
+          
+          // Pengisian Bar Hijau yang melingkar perlahan
+          if (persenTahan > 0) {
+            var sudutMulai = -Math.PI / 2;
+            var sudutIsi = sudutMulai + (Math.PI * 2 * persenTahan);
+            ctx.beginPath(); ctx.arc(cx, cy, rHijau, sudutMulai, sudutIsi);
+            ctx.strokeStyle = '#10B981'; 
+            ctx.stroke();
+          }
 
           var teksInst = "";
           if (stepFaceId === 0) teksInst = "Hadap Lurus Ke Depan";
           else if (stepFaceId === 1) teksInst = "Toleh Penuh ke Kiri";
           else if (stepFaceId === 2) teksInst = "Toleh Penuh ke Kanan";
           else if (stepFaceId === 3) teksInst = "Tunduk / Mendongak";
-          else if (stepFaceId === 4) teksInst = "Senyum ke Kamera";
+          else if (stepFaceId === 4) teksInst = "Senyum Paling Lebar";
           document.getElementById('teksInstruksi').innerText = teksInst;
 
-          var liveHint = 'Mencari wajah di lingkaran...';
+          var liveHint = 'Mencari wajah...';
           var lolosSyarat = false;
 
           if (resized.length > 0) {
@@ -339,31 +317,26 @@
               var det = resized[0];
               var box = det.detection.box;
               var lms = det.landmarks.positions;
-              
-              var hidungX = lms[30].x;
-              var hidungY = lms[30].y;
-              var relX = (hidungX - box.x) / box.width;  
-              var relY = (hidungY - box.y) / box.height; 
-
-              var lebarMulut = Math.abs(lms[54].x - lms[48].x);
-              var rasioSenyum = lebarMulut / box.width; 
+              var relX = (lms[30].x - box.x) / box.width;  
+              var relY = (lms[30].y - box.y) / box.height; 
+              var rasioSenyum = Math.abs(lms[54].x - lms[48].x) / box.width; 
 
               if (stepFaceId === 0) {
                 if (relX > 0.42 && relX < 0.58 && relY > 0.35 && relY < 0.70) { lolosSyarat = true; liveHint = '✅ Pas! Tahan posisi...'; }
                 else liveHint = 'Posisikan lurus di tengah...';
               } 
               else if (stepFaceId === 1) {
-                if (relX > 0.65) { lolosSyarat = true; arahTolehPertama = 1; liveHint = '✅ Tahan posisi ini...'; }
-                else if (relX < 0.35) { lolosSyarat = true; arahTolehPertama = -1; liveHint = '✅ Tahan posisi ini...'; }
+                if (relX > 0.65) { lolosSyarat = true; arahTolehPertama = 1; liveHint = '✅ Tahan...'; }
+                else if (relX < 0.35) { lolosSyarat = true; arahTolehPertama = -1; liveHint = '✅ Tahan...'; }
                 else liveHint = 'Tolehkan wajah ke samping PENUH...';
               } 
               else if (stepFaceId === 2) {
-                if (arahTolehPertama === 1 && relX < 0.35) { lolosSyarat = true; liveHint = '✅ Tahan posisi ini...'; }
-                else if (arahTolehPertama === -1 && relX > 0.65) { lolosSyarat = true; liveHint = '✅ Tahan posisi ini...'; }
+                if (arahTolehPertama === 1 && relX < 0.35) { lolosSyarat = true; liveHint = '✅ Tahan...'; }
+                else if (arahTolehPertama === -1 && relX > 0.65) { lolosSyarat = true; liveHint = '✅ Tahan...'; }
                 else liveHint = 'Toleh ke sisi sebaliknya PENUH...';
               } 
               else if (stepFaceId === 3) {
-                if (relY > 0.65 || relY < 0.35) { lolosSyarat = true; liveHint = '✅ Tahan posisi ini...'; }
+                if (relY > 0.65 || relY < 0.35) { lolosSyarat = true; liveHint = '✅ Tahan...'; }
                 else liveHint = 'Tundukkan / dongakkan kepala...';
               } 
               else if (stepFaceId === 4) {
@@ -374,30 +347,30 @@
 
             if (lolosSyarat) {
               document.getElementById('teksLiveHint').style.color = '#34D399'; 
-              if (durasiTahan >= 800) { 
+              if (durasiTahan >= 1200) { 
                 dataVektorSementara.push(det.descriptor);
                 stepFaceId++;
-                waktuTahanPosisi = now; 
+                waktuTahanPosisi = performance.now(); // Segera reset bar hijau
                 bunyiBip(800 + stepFaceId * 100); 
                 
-                if (stepFaceId >= 5) {
-                  prosesSelesaiDanKirim();
-                }
+                if (stepFaceId >= 5) prosesSelesaiDanKirim();
               }
             } else {
               document.getElementById('teksLiveHint').style.color = '#FACC15'; 
-              waktuTahanPosisi = now; 
+              waktuTahanPosisi = now; // Kembalikan bar hijau ke 0 jika gagal
             }
           } else {
              document.getElementById('teksLiveHint').style.color = '#F87171'; 
-             waktuTahanPosisi = now;
+             waktuTahanPosisi = now; // Kembalikan bar hijau ke 0 jika gagal
           }
 
           document.getElementById('teksLiveHint').innerText = liveHint;
         }
       }
       
-      setTimeout(function() { requestAnimationFrame(loopUtamaMobile); }, 30);
+      // Selesai menggambar barulah minta izin melooping lagi
+      isProcessingAI = false;
+      requestAnimationFrame(loopUtamaMobile);
     }
   </script>
 </body>
