@@ -11,10 +11,21 @@
     body { margin: 0; padding: 0; font-family: 'Plus Jakarta Sans', sans-serif; background: #000000; color: #F8FAFC; overflow: hidden; }
     
     .mobile-container { position: relative; width: 100vw; height: 100vh; display: flex; flex-direction: column; justify-content: flex-start; align-items: center; }
-    .stage-wrap { position: absolute; top: 0; left: 0; width: 100vw; height: 100vh; z-index: 1; display: flex; justify-content: center; align-items: center; overflow: hidden; }
+    .stage-wrap { position: absolute; top: 0; left: 0; width: 100vw; height: 100vh; z-index: 1; display: flex; justify-content: center; align-items: center; overflow: hidden; background: #000; }
     
-    video { width: 100%; height: 100%; object-fit: cover; }
-    canvas.overlay { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; }
+    video { 
+      width: 100%; 
+      height: 100%; 
+      object-fit: contain; /* Memastikan sensor kamera tampil UTUH tanpa terpotong (No-Zoom) */
+    }
+    canvas.overlay { 
+      position: absolute; 
+      top: 0; left: 0; 
+      width: 100%; 
+      height: 100%; 
+      pointer-events: none; 
+      object-fit: contain; /* Mengikuti ukuran video agar radar pas */
+    }
     
     .top-panel { position: absolute; top: 20px; left: 20px; right: 20px; z-index: 10; background: rgba(15, 23, 42, 0.85); backdrop-filter: blur(8px); border: 1px solid rgba(51, 65, 85, 0.5); border-radius: 16px; padding: 16px; text-align: center; box-shadow: 0 4px 20px rgba(0,0,0,0.5); }
     .status-text { color: #FACC15; font-size: 13px; font-weight: 700; margin-top: 8px; }
@@ -65,7 +76,6 @@
   <script>
     var MODEL_URL = 'https://cdn.jsdelivr.net/npm/@vladmandic/face-api/model/';
     var KUNCI_RAHASIA = 'GBI_FACE_ID_KEY_2026';
-    // URL DUMMY YANG SUDAH AKTIF:
     var APP_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbxWn72Yym-NRx2B0uduS684tK1e9Yz4oiNUPYPz5PZqcGWYRhrrDlnuvpGnQmsJvWu-/exec';
     
     var ktjJemaat = "";
@@ -105,7 +115,7 @@
       await muatModelAi();
     };
 
-    // Fungsi Nyalakan Kamera dengan Proteksi Zoom & Mirror
+    // Fungsi Nyalakan Kamera dengan Resolusi Lebar Alami
     async function nyalakanKamera() {
       var video = document.getElementById('videoCam');
       if (streamKamera) {
@@ -113,7 +123,7 @@
       }
       try {
         streamKamera = await navigator.mediaDevices.getUserMedia({ 
-          video: { facingMode: arahKamera, width: { ideal: 720 }, height: { ideal: 1280 } },
+          video: { facingMode: arahKamera, width: { ideal: 1280 }, height: { ideal: 720 } },
           audio: false 
         });
         video.srcObject = streamKamera;
@@ -228,7 +238,7 @@
         if (result.status === 'sukses') {
           document.getElementById('ikonHasil').innerText = '✅';
           document.getElementById('judulHasil').innerText = 'Pendaftaran Selesai!';
-          document.getElementById('pesanHasil').innerText = 'Face ID Anda telah tersimpan dengan aman di server gereja. Anda boleh menutup halaman ini.';
+          document.getElementById('pesanHasil').innerText = 'Face ID Anda telah tersimpan dengan aman di server gereja. Anda boleh menutup halaman ini dan kembali ke Portal Jemaat.';
           document.getElementById('judulHasil').style.color = '#34D399';
         } else {
           throw new Error(result.pesan || 'Gagal menyimpan ke server');
@@ -262,14 +272,14 @@
         var ctx = cv.getContext('2d');
         ctx.clearRect(0, 0, cv.width, cv.height);
 
-        // =========================================================
-        // SELALU GAMBAR OVERLAY & RADAR CINCIN (Mencegah Flicker)
-        // =========================================================
         if (modeRegistrasiAktif) {
           animasiCincinRadar += 0.08;
           var cx = cv.width / 2;
           var cy = cv.height / 2 - 40; 
-          var R = Math.min(cv.width, cv.height) * 0.40; 
+          
+          // Sesuaikan rasio lingkaran jika video menjadi sangat lebar
+          var ukuranDasar = Math.min(cv.width, cv.height);
+          var R = ukuranDasar * 0.40; 
 
           var durasiTahan = Math.max(0, now - waktuTahanPosisi);
           var persenTahan = Math.min(1, durasiTahan / 800); 
@@ -318,9 +328,6 @@
           var liveHint = 'Mencari wajah di lingkaran...';
           var lolosSyarat = false;
 
-          // =========================================================
-          // JIKA WAJAH TERDETEKSI, PROSES LOGIKA PENCOCOKAN ARAH
-          // =========================================================
           if (resized.length > 0) {
             try {
               var det = resized[0];
@@ -376,7 +383,6 @@
               waktuTahanPosisi = now; 
             }
           } else {
-             // JIKA WAJAH HILANG, RESET PROGRESS SAJA TANPA MENGHAPUS LAYER OVERLAY
              document.getElementById('teksLiveHint').style.color = '#F87171'; 
              waktuTahanPosisi = now;
           }
