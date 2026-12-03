@@ -69,7 +69,6 @@
   <script>
     var MODEL_URL = 'https://cdn.jsdelivr.net/npm/@vladmandic/face-api/model/';
     var KUNCI_RAHASIA = 'GBI_FACE_ID_KEY_2026';
-    // GANTI DENGAN URL APPS SCRIPT DUMMY MILIKMU
     var APP_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbxWn72Yym-NRx2B0uduS684tK1e9Yz4oiNUPYPz5PZqcGWYRhrrDlnuvpGnQmsJvWu-/exec';
     
     var ktjJemaat = "";
@@ -85,7 +84,9 @@
     
     var arahKamera = 'user'; 
     var streamKamera = null;
-    var isProcessingAI = false; // KUNCI PERBAIKAN: Mencegah tabrakan/flickering
+    
+    // KUNCI ANTI-KEDIP (Mencegah tabrakan pemrosesan)
+    var isProcessingAI = false; 
 
     window.onload = async function() {
       var urlParams = new URLSearchParams(window.location.search);
@@ -101,7 +102,6 @@
       }
 
       document.getElementById('lblIdentitas').innerHTML = '<strong>' + namaJemaat + '</strong> (' + ktjJemaat + ')';
-
       var AudioContext = window.AudioContext || window.webkitAudioContext;
       ctxAudio = new AudioContext();
 
@@ -113,10 +113,7 @@
       var video = document.getElementById('videoCam');
       if (streamKamera) streamKamera.getTracks().forEach(track => track.stop());
       try {
-        streamKamera = await navigator.mediaDevices.getUserMedia({ 
-          video: { facingMode: arahKamera },
-          audio: false 
-        });
+        streamKamera = await navigator.mediaDevices.getUserMedia({ video: { facingMode: arahKamera }, audio: false });
         video.srcObject = streamKamera;
         if (arahKamera === 'user') video.classList.add('mirror');
         else video.classList.remove('mirror');
@@ -211,7 +208,6 @@
         });
         
         var result = await response.json();
-        
         if (result.status === 'sukses') {
           document.getElementById('ikonHasil').innerText = '✅';
           document.getElementById('judulHasil').innerText = 'Pendaftaran Selesai!';
@@ -225,11 +221,10 @@
       }
     }
 
-    // FUNGSI UTAMA YANG BEBAS KEDIP
     async function loopUtamaMobile() {
       if (!aiSiap) return;
       
-      // Jika AI masih sibuk memproses frame sebelumnya, jangan ditumpuk!
+      // KUNCI ANTI-KEDIP: Jika frame sebelumnya masih diproses, jangan ditumpuk!
       if (isProcessingAI) {
         requestAnimationFrame(loopUtamaMobile);
         return;
@@ -261,13 +256,11 @@
           var R = Math.min(cv.width, cv.height) * 0.35; 
 
           var durasiTahan = Math.max(0, now - waktuTahanPosisi);
-          var persenTahan = Math.min(1, durasiTahan / 1200); // 1.2 detik per step
+          var persenTahan = Math.min(1, durasiTahan / 1200); 
 
           ctx.lineCap = 'round';
           
-          // ============================================
           // 1. BAR KUNING: LINGKARAN LUAR (5 POTONG)
-          // ============================================
           var rKuning = R + 25;
           ctx.lineWidth = 10;
           for (var i = 0; i < 5; i++) {
@@ -276,23 +269,18 @@
             var sAkhir = ((i + 1) * 72 - 90 - 5) * Math.PI / 180;
             ctx.arc(cx, cy, rKuning, sAwal, sAkhir);
             
-            // Kuning menyala jika langkah sudah dilewati
             if (i < stepFaceId) ctx.strokeStyle = '#FACC15'; 
-            else ctx.strokeStyle = 'rgba(255,255,255,0.15)'; // Gelap jika belum
+            else ctx.strokeStyle = 'rgba(255,255,255,0.15)'; 
             ctx.stroke();
           }
 
-          // ============================================
           // 2. BAR HIJAU: LINGKARAN DALAM (PROGRES MENAHAN)
-          // ============================================
           var rHijau = R;
           ctx.lineWidth = 14;
           
-          // Rel Abu-abu redup (Jalur bar hijau)
           ctx.beginPath(); ctx.arc(cx, cy, rHijau, 0, Math.PI * 2);
           ctx.strokeStyle = 'rgba(255,255,255,0.1)'; ctx.stroke();
           
-          // Pengisian Bar Hijau yang melingkar perlahan
           if (persenTahan > 0) {
             var sudutMulai = -Math.PI / 2;
             var sudutIsi = sudutMulai + (Math.PI * 2 * persenTahan);
@@ -350,25 +338,24 @@
               if (durasiTahan >= 1200) { 
                 dataVektorSementara.push(det.descriptor);
                 stepFaceId++;
-                waktuTahanPosisi = performance.now(); // Segera reset bar hijau
+                waktuTahanPosisi = performance.now(); 
                 bunyiBip(800 + stepFaceId * 100); 
                 
                 if (stepFaceId >= 5) prosesSelesaiDanKirim();
               }
             } else {
               document.getElementById('teksLiveHint').style.color = '#FACC15'; 
-              waktuTahanPosisi = now; // Kembalikan bar hijau ke 0 jika gagal
+              waktuTahanPosisi = now; 
             }
           } else {
              document.getElementById('teksLiveHint').style.color = '#F87171'; 
-             waktuTahanPosisi = now; // Kembalikan bar hijau ke 0 jika gagal
+             waktuTahanPosisi = now; 
           }
 
           document.getElementById('teksLiveHint').innerText = liveHint;
         }
       }
       
-      // Selesai menggambar barulah minta izin melooping lagi
       isProcessingAI = false;
       requestAnimationFrame(loopUtamaMobile);
     }
