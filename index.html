@@ -8,146 +8,38 @@
   <script src="https://cdn.jsdelivr.net/npm/@vladmandic/face-api/dist/face-api.js"></script>
   <style>
     * { box-sizing: border-box; }
-    body { 
-      margin: 0; 
-      padding: 0; 
-      font-family: 'Plus Jakarta Sans', sans-serif; 
-      background: #000000; 
-      color: #F8FAFC;
-      overflow: hidden; 
-    }
+    body { margin: 0; padding: 0; font-family: 'Plus Jakarta Sans', sans-serif; background: #000000; color: #F8FAFC; overflow: hidden; }
     
-    .mobile-container {
-      position: relative;
-      width: 100vw;
-      height: 100vh;
-      display: flex;
-      flex-direction: column;
-      justify-content: flex-start;
-      align-items: center;
-    }
-
-    .stage-wrap {
-      position: absolute;
-      top: 0;
-      left: 0;
-      width: 100vw;
-      height: 100vh;
-      z-index: 1;
-      display: flex;
-      justify-content: center;
-      align-items: center;
-      overflow: hidden;
-    }
+    .mobile-container { position: relative; width: 100vw; height: 100vh; display: flex; flex-direction: column; justify-content: flex-start; align-items: center; }
+    .stage-wrap { position: absolute; top: 0; left: 0; width: 100vw; height: 100vh; z-index: 1; display: flex; justify-content: center; align-items: center; overflow: hidden; }
     
-    video {
-      width: 100%;
-      height: 100%;
-      object-fit: cover; 
-    }
+    video { width: 100%; height: 100%; object-fit: cover; }
+    canvas.overlay { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; }
     
-    canvas.overlay {
-      position: absolute;
-      top: 0;
-      left: 0;
-      width: 100%;
-      height: 100%;
-      pointer-events: none;
-    }
+    .top-panel { position: absolute; top: 20px; left: 20px; right: 20px; z-index: 10; background: rgba(15, 23, 42, 0.85); backdrop-filter: blur(8px); border: 1px solid rgba(51, 65, 85, 0.5); border-radius: 16px; padding: 16px; text-align: center; box-shadow: 0 4px 20px rgba(0,0,0,0.5); }
+    .status-text { color: #FACC15; font-size: 13px; font-weight: 700; margin-top: 8px; }
+
+    .bottom-panel { position: absolute; bottom: 40px; left: 20px; right: 20px; z-index: 10; text-align: center; display: flex; flex-direction: column; gap: 12px; }
+    .instruction-text { background: rgba(0, 0, 0, 0.7); backdrop-filter: blur(4px); color: #FDE68A; font-size: 22px; font-weight: 800; padding: 12px 20px; border-radius: 16px; text-shadow: 0 2px 4px rgba(0,0,0,0.5); }
+    .live-hint { color: #FACC15; font-size: 15px; font-weight: 700; background: rgba(0, 0, 0, 0.6); padding: 8px 16px; border-radius: 20px; display: inline-block; margin: 0 auto; }
     
-    .mirror { transform: scaleX(-1); }
+    #btnMulai { background: #059669; color: white; border: 2px solid #34D399; padding: 16px; font-size: 18px; font-weight: 800; border-radius: 14px; width: 100%; cursor: pointer; display: none; box-shadow: 0 4px 15px rgba(5, 150, 105, 0.4); }
 
-    .top-panel {
-      position: absolute;
-      top: 20px;
-      left: 20px;
-      right: 20px;
-      z-index: 10;
-      background: rgba(15, 23, 42, 0.85);
-      backdrop-filter: blur(8px);
-      border: 1px solid rgba(51, 65, 85, 0.5);
-      border-radius: 16px;
-      padding: 16px;
-      text-align: center;
-      box-shadow: 0 4px 20px rgba(0,0,0,0.5);
-    }
-    
-    .status-text {
-      color: #FACC15;
-      font-size: 13px;
-      font-weight: 700;
-      margin-top: 8px;
-    }
+    .btn-tukar { position: absolute; top: 120px; right: 20px; background: rgba(15, 23, 42, 0.85); backdrop-filter: blur(8px); color: white; border: 1px solid rgba(51, 65, 85, 0.5); padding: 8px 12px; border-radius: 8px; font-family: 'Plus Jakarta Sans', sans-serif; font-weight: 600; font-size: 12px; cursor: pointer; z-index: 30; }
 
-    .bottom-panel {
-      position: absolute;
-      bottom: 40px;
-      left: 20px;
-      right: 20px;
-      z-index: 10;
-      text-align: center;
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
-    }
-
-    .instruction-text {
-      background: rgba(0, 0, 0, 0.7);
-      backdrop-filter: blur(4px);
-      color: #FDE68A;
-      font-size: 22px;
-      font-weight: 800;
-      padding: 12px 20px;
-      border-radius: 16px;
-      text-shadow: 0 2px 4px rgba(0,0,0,0.5);
-    }
-
-    .live-hint {
-      color: #FACC15;
-      font-size: 15px;
-      font-weight: 700;
-      background: rgba(0, 0, 0, 0.6);
-      padding: 8px 16px;
-      border-radius: 20px;
-      display: inline-block;
-      margin: 0 auto;
-    }
-    
-    #btnMulai {
-      background: #059669;
-      color: white;
-      border: 2px solid #34D399;
-      padding: 16px;
-      font-size: 18px;
-      font-weight: 800;
-      border-radius: 14px;
-      width: 100%;
-      cursor: pointer;
-      display: none; 
-      box-shadow: 0 4px 15px rgba(5, 150, 105, 0.4);
-    }
-
-    .result-screen {
-      position: absolute;
-      top: 0; left: 0; width: 100%; height: 100%;
-      background: #0B1120;
-      z-index: 99;
-      display: none;
-      flex-direction: column;
-      justify-content: center;
-      align-items: center;
-      padding: 30px;
-      text-align: center;
-    }
+    .result-screen { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: #0B1120; z-index: 99; display: none; flex-direction: column; justify-content: center; align-items: center; padding: 30px; text-align: center; }
   </style>
 </head>
 <body>
 
   <div class="mobile-container">
     <div class="stage-wrap">
-      <video id="videoCam" autoplay muted playsinline class="mirror"></video>
+      <video id="videoCam" autoplay muted playsinline></video>
       <canvas id="cvOverlay" class="overlay"></canvas>
     </div>
+
+    <!-- Tombol Tukar Kamera -->
+    <button class="btn-tukar" onclick="tukarKamera()">🔄 Tukar Kamera</button>
 
     <div class="top-panel" id="panelAtas">
       <strong style="color: #38BDF8; font-size: 16px;">REGISTRASI FACE ID</strong>
@@ -173,6 +65,7 @@
   <script>
     var MODEL_URL = 'https://cdn.jsdelivr.net/npm/@vladmandic/face-api/model/';
     var KUNCI_RAHASIA = 'GBI_FACE_ID_KEY_2026';
+    // URL DUMMY YANG SUDAH AKTIF:
     var APP_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbxWn72Yym-NRx2B0uduS684tK1e9Yz4oiNUPYPz5PZqcGWYRhrrDlnuvpGnQmsJvWu-/exec';
     
     var ktjJemaat = "";
@@ -186,6 +79,9 @@
     var arahTolehPertama = 0;
     var animasiCincinRadar = 0;
     var ctxAudio = null;
+    
+    var arahKamera = 'user'; // Default Kamera Depan
+    var streamKamera = null;
 
     window.onload = async function() {
       var urlParams = new URLSearchParams(window.location.search);
@@ -196,6 +92,7 @@
       if (!ktjJemaat) {
         document.getElementById('lblIdentitas').innerHTML = '<span style="color:#F87171;">Nomor KTJ tidak ditemukan. Harap buka melalui portal resmi.</span>';
         document.getElementById('statusAi').style.display = 'none';
+        document.querySelector('.btn-tukar').style.display = 'none';
         return;
       }
 
@@ -204,22 +101,37 @@
       var AudioContext = window.AudioContext || window.webkitAudioContext;
       ctxAudio = new AudioContext();
 
-      await bukaKameraDepanHP();
+      await nyalakanKamera();
       await muatModelAi();
     };
 
-    async function bukaKameraDepanHP() {
+    // Fungsi Nyalakan Kamera dengan Proteksi Zoom & Mirror
+    async function nyalakanKamera() {
       var video = document.getElementById('videoCam');
+      if (streamKamera) {
+        streamKamera.getTracks().forEach(track => track.stop());
+      }
       try {
-        var stream = await navigator.mediaDevices.getUserMedia({ 
-          video: { facingMode: 'user', width: { ideal: 720 }, height: { ideal: 1280 } },
+        streamKamera = await navigator.mediaDevices.getUserMedia({ 
+          video: { facingMode: arahKamera, width: { ideal: 720 }, height: { ideal: 1280 } },
           audio: false 
         });
-        video.srcObject = stream;
+        video.srcObject = streamKamera;
+        
+        if (arahKamera === 'user') {
+          video.style.transform = 'scaleX(-1)';
+        } else {
+          video.style.transform = 'scaleX(1)';
+        }
       } catch (e) {
-        document.getElementById('statusAi').innerHTML = '❌ Akses kamera diblokir. Harap izinkan kamera di pengaturan browser HP Anda.';
+        document.getElementById('statusAi').innerHTML = '❌ Akses kamera diblokir. Harap izinkan kamera.';
         document.getElementById('statusAi').style.color = '#F87171';
       }
+    }
+
+    function tukarKamera() {
+      arahKamera = (arahKamera === 'user') ? 'environment' : 'user';
+      nyalakanKamera();
     }
 
     async function muatModelAi() {
@@ -246,6 +158,7 @@
       if (ctxAudio.state === 'suspended') ctxAudio.resume();
       document.getElementById('btnMulai').style.display = 'none';
       document.getElementById('areaInstruksi').style.display = 'flex';
+      document.querySelector('.btn-tukar').style.display = 'none'; // Sembunyikan saat merekam
       
       modeRegistrasiAktif = true;
       stepFaceId = 0;
@@ -315,7 +228,7 @@
         if (result.status === 'sukses') {
           document.getElementById('ikonHasil').innerText = '✅';
           document.getElementById('judulHasil').innerText = 'Pendaftaran Selesai!';
-          document.getElementById('pesanHasil').innerText = 'Face ID Anda telah tersimpan dengan aman di server gereja. Anda boleh menutup halaman ini dan kembali ke Portal Jemaat.';
+          document.getElementById('pesanHasil').innerText = 'Face ID Anda telah tersimpan dengan aman di server gereja. Anda boleh menutup halaman ini.';
           document.getElementById('judulHasil').style.color = '#34D399';
         } else {
           throw new Error(result.pesan || 'Gagal menyimpan ke server');
@@ -323,14 +236,11 @@
       } catch (error) {
         document.getElementById('ikonHasil').innerText = '❌';
         document.getElementById('judulHasil').innerText = 'Koneksi Gagal';
-        document.getElementById('pesanHasil').innerText = 'Terjadi kesalahan saat mengirim data. Pastikan internet stabil dan muat ulang halaman ini. Detail: ' + error.message;
+        document.getElementById('pesanHasil').innerText = 'Terjadi kesalahan saat mengirim data. Pastikan internet stabil dan muat ulang halaman ini.';
         document.getElementById('judulHasil').style.color = '#F87171';
       }
     }
 
-    // =====================================================================
-    // MESIN KAMERA (DENGAN FIX LOOP YANG BERJALAN TERUS)
-    // =====================================================================
     async function loopUtamaMobile() {
       var video = document.getElementById('videoCam');
       var cv = document.getElementById('cvOverlay');
@@ -352,6 +262,9 @@
         var ctx = cv.getContext('2d');
         ctx.clearRect(0, 0, cv.width, cv.height);
 
+        // =========================================================
+        // SELALU GAMBAR OVERLAY & RADAR CINCIN (Mencegah Flicker)
+        // =========================================================
         if (modeRegistrasiAktif) {
           animasiCincinRadar += 0.08;
           var cx = cv.width / 2;
@@ -405,6 +318,9 @@
           var liveHint = 'Mencari wajah di lingkaran...';
           var lolosSyarat = false;
 
+          // =========================================================
+          // JIKA WAJAH TERDETEKSI, PROSES LOGIKA PENCOCOKAN ARAH
+          // =========================================================
           if (resized.length > 0) {
             try {
               var det = resized[0];
@@ -460,6 +376,7 @@
               waktuTahanPosisi = now; 
             }
           } else {
+             // JIKA WAJAH HILANG, RESET PROGRESS SAJA TANPA MENGHAPUS LAYER OVERLAY
              document.getElementById('teksLiveHint').style.color = '#F87171'; 
              waktuTahanPosisi = now;
           }
@@ -468,7 +385,6 @@
         }
       }
       
-      // Murni Menjalankan Mesin AI 30x per detik tanpa peduli tombol ditekan atau belum
       setTimeout(function() { requestAnimationFrame(loopUtamaMobile); }, 30);
     }
   </script>
