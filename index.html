@@ -178,7 +178,8 @@
         ctx.clearRect(0, 0, cv.width, cv.height);
 
         try {
-          var deteksi = await faceapi.detectAllFaces(video, new faceapi.TinyFaceDetectorOptions({ inputSize: 224, scoreThreshold: 0.4 })).withFaceLandmarks(true).withFaceDescriptors();
+          // Input Size kembali ke 416 (Kualitas deteksi terbaik)
+          var deteksi = await faceapi.detectAllFaces(video, new faceapi.TinyFaceDetectorOptions({ inputSize: 416, scoreThreshold: 0.45 })).withFaceLandmarks(true).withFaceDescriptors();
           var resized = faceapi.resizeResults(deteksi, dims);
 
           if (modeRegistrasiAktif) {
@@ -193,35 +194,34 @@
             var rHijau = R;
 
             // ==============================================================
-            // SOLUSI ANTI-CRASH: Pakai garis solid hitam sebagai pengganti Shadow
-            // Dijamin 100% sangat ringan untuk HP mana pun dan sangat menyala
+            // ANTI-CRASH: Hapus Shadow 100%. Ganti dengan Outline Hitam Tebal
+            // Ini sangat ringan untuk GPU HP dan dijamin langsung terlihat!
             // ==============================================================
             ctx.lineWidth = 16;
-            ctx.strokeStyle = 'rgba(0,0,0,0.8)'; // Outline Hitam luar
+            ctx.strokeStyle = 'rgba(0,0,0,0.8)'; // Garis dasar hitam pekat
             ctx.beginPath(); ctx.arc(cx, cy, rKuning, 0, Math.PI * 2); ctx.stroke();
             
             ctx.lineWidth = 20;
-            ctx.strokeStyle = 'rgba(0,0,0,0.8)'; // Outline Hitam dalam
             ctx.beginPath(); ctx.arc(cx, cy, rHijau, 0, Math.PI * 2); ctx.stroke();
 
-            // 1. BAR KUNING
+            // 1. BAR KUNING (Progres Utama)
             ctx.lineWidth = 10;
             for (var i = 0; i < 5; i++) {
               ctx.beginPath();
               ctx.arc(cx, cy, rKuning, (i * 72 - 85) * Math.PI / 180, ((i + 1) * 72 - 95) * Math.PI / 180);
-              ctx.strokeStyle = (i < stepFaceId) ? '#FACC15' : 'rgba(255, 255, 255, 0.6)'; // Kuning atau Putih
+              ctx.strokeStyle = (i < stepFaceId) ? '#FACC15' : 'rgba(255, 255, 255, 0.6)';
               ctx.stroke();
             }
 
-            // 2. BAR HIJAU
+            // 2. BAR HIJAU (Progres Menahan)
             ctx.lineWidth = 14;
             ctx.beginPath(); ctx.arc(cx, cy, rHijau, 0, Math.PI * 2);
-            ctx.strokeStyle = 'rgba(255, 255, 255, 0.3)'; // Rel abu-abu
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.3)'; 
             ctx.stroke();
             
             if (persenTahan > 0) {
               ctx.beginPath(); ctx.arc(cx, cy, rHijau, -Math.PI / 2, -Math.PI / 2 + (Math.PI * 2 * persenTahan));
-              ctx.strokeStyle = '#10B981'; // Bar hijau melingkar
+              ctx.strokeStyle = '#10B981'; 
               ctx.stroke();
             }
 
