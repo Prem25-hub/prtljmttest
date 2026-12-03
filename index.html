@@ -13,12 +13,14 @@
     .mobile-container { position: relative; width: 100vw; height: 100vh; display: flex; flex-direction: column; justify-content: flex-start; align-items: center; }
     .stage-wrap { position: absolute; top: 0; left: 0; width: 100vw; height: 100vh; z-index: 1; display: flex; justify-content: center; align-items: center; background: #000; overflow: hidden; }
     
-    /* PENGATURAN YANG TERBUKTI MENCEGAH ZOOM & LINGKARAN LONJONG */
+    /* Pengaturan Kamera Lebar Tanpa Zoom */
     video#videoCam { 
       width: 100%; 
       height: 100%; 
       object-fit: contain; 
     }
+    
+    /* Canvas Mengikuti Ukuran Video Secara Presisi */
     canvas.overlay { 
       position: absolute; 
       top: 0; left: 0; 
@@ -95,7 +97,7 @@
     var arahKamera = 'user'; 
     var streamKamera = null;
     
-    // KUNCI ANTI-KEDIP (Mencegah tabrakan pemrosesan)
+    // Kunci agar AI tidak berebut menggambar
     var isProcessingAI = false; 
 
     window.onload = async function() {
@@ -123,7 +125,7 @@
       var video = document.getElementById('videoCam');
       if (streamKamera) streamKamera.getTracks().forEach(track => track.stop());
       try {
-        // PENGATURAN RESOLUSI YANG TERBUKTI MELEBARKAN KAMERA
+        // Minta ukuran kamera lebar seperti semula
         streamKamera = await navigator.mediaDevices.getUserMedia({ 
           video: { facingMode: arahKamera, width: { ideal: 1280 }, height: { ideal: 720 } }, 
           audio: false 
@@ -237,12 +239,7 @@
 
     async function loopUtamaMobile() {
       if (!aiSiap) return;
-      
-      // KUNCI ANTI-KEDIP
-      if (isProcessingAI) {
-        requestAnimationFrame(loopUtamaMobile);
-        return;
-      }
+      if (isProcessingAI) { requestAnimationFrame(loopUtamaMobile); return; }
       isProcessingAI = true;
 
       var video = document.getElementById('videoCam');
@@ -267,7 +264,7 @@
         if (modeRegistrasiAktif) {
           var cx = cv.width / 2;
           var cy = cv.height / 2 - (cv.height * 0.05); 
-          var R = Math.min(cv.width, cv.height) * 0.35; 
+          var R = Math.min(cv.width, cv.height) * 0.30; 
 
           var durasiTahan = Math.max(0, now - waktuTahanPosisi);
           var persenTahan = Math.min(1, durasiTahan / 1200); 
@@ -275,8 +272,12 @@
           ctx.lineCap = 'round';
           
           // ============================================
-          // 1. BAR KUNING: LINGKARAN LUAR (5 POTONG)
+          // KUNCI PERBAIKAN: Efek Bayangan Gelap Agar Terlihat
           // ============================================
+          ctx.shadowColor = 'rgba(0, 0, 0, 0.9)'; // Bayangan pekat
+          ctx.shadowBlur = 12; // Tebar bayangan agar glow keluar
+          
+          // 1. BAR KUNING: LINGKARAN LUAR (5 POTONG)
           var rKuning = R + 25;
           ctx.lineWidth = 10;
           for (var i = 0; i < 5; i++) {
@@ -285,25 +286,29 @@
             var sAkhir = ((i + 1) * 72 - 90 - 5) * Math.PI / 180;
             ctx.arc(cx, cy, rKuning, sAwal, sAkhir);
             
-            if (i < stepFaceId) ctx.strokeStyle = '#FACC15'; 
-            else ctx.strokeStyle = 'rgba(255,255,255,0.15)'; 
+            if (i < stepFaceId) {
+              ctx.strokeStyle = '#FACC15'; // Kuning Solid
+            } else {
+              ctx.strokeStyle = 'rgba(255, 255, 255, 0.6)'; // Putih tebal (bukan transparan)
+            }
             ctx.stroke();
           }
 
-          // ============================================
           // 2. BAR HIJAU: LINGKARAN DALAM (PROGRES MENAHAN)
-          // ============================================
           var rHijau = R;
           ctx.lineWidth = 14;
           
+          // Trek Belakang
           ctx.beginPath(); ctx.arc(cx, cy, rHijau, 0, Math.PI * 2);
-          ctx.strokeStyle = 'rgba(255,255,255,0.1)'; ctx.stroke();
+          ctx.strokeStyle = 'rgba(255, 255, 255, 0.4)'; // Putih cukup tebal
+          ctx.stroke();
           
+          // Bar Hijau Berjalan
           if (persenTahan > 0) {
             var sudutMulai = -Math.PI / 2;
             var sudutIsi = sudutMulai + (Math.PI * 2 * persenTahan);
             ctx.beginPath(); ctx.arc(cx, cy, rHijau, sudutMulai, sudutIsi);
-            ctx.strokeStyle = '#10B981'; 
+            ctx.strokeStyle = '#10B981'; // Hijau Solid
             ctx.stroke();
           }
 
