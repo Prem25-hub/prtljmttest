@@ -12,7 +12,6 @@
     
     .kamera-container { position: relative; margin-top: 40px; border: 8px solid #334155; border-radius: 16px; overflow: hidden; width: 90vw; max-width: 640px; height: 60vh; max-height: 480px; background: #000; box-shadow: 0 10px 30px rgba(0,0,0,0.5); display: flex; justify-content: center; align-items: center; }
     
-    /* Perbaikan Sinkronisasi Kanvas dan Kamera */
     video#videoCam, canvas#cvOverlay { position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: contain; }
     canvas#cvOverlay { z-index: 5; pointer-events: none; }
     
@@ -50,14 +49,16 @@
     var faceMatcher = null;
     var mesinAktif = false;
     var terakhirAbsen = 0; 
-    var isProcessingAI = false; // Kunci Anti-Kedip
+    var isProcessingAI = false; 
 
-    // Fungsi Membuka Sandi dari Google Sheets
+    // PERBAIKAN: Rumus Pembuka Sandi Tanpa "escape()" yang merusak data
     function dekripsiString(teksBase64) {
       try {
-        var teksXor = decodeURIComponent(escape(atob(teksBase64)));
+        var teksXor = decodeURIComponent(atob(teksBase64));
         var out = [];
-        for (var i = 0; i < teksXor.length; i++) out.push(String.fromCharCode(teksXor.charCodeAt(i) ^ KUNCI_RAHASIA.charCodeAt(i % KUNCI_RAHASIA.length)));
+        for (var i = 0; i < teksXor.length; i++) {
+            out.push(String.fromCharCode(teksXor.charCodeAt(i) ^ KUNCI_RAHASIA.charCodeAt(i % KUNCI_RAHASIA.length)));
+        }
         return out.join('');
       } catch (e) { return "[]"; }
     }
@@ -92,23 +93,27 @@
           var j = dataJemaat[i];
           if (j.vektor) {
             try {
-              // Jika datanya masih di-sandi (berupa teks panjang), buka sandinya!
+              // Jika datanya masih di-sandi, buka sandinya dengan rumus yang benar
               var arrayVektor = (typeof j.vektor === 'string') ? JSON.parse(dekripsiString(j.vektor)) : j.vektor;
-              var descriptors = arrayVektor.map(function(v) { return new Float32Array(v); });
-              labeledDescriptors.push(new faceapi.LabeledFaceDescriptors(j.nama + "|" + j.ktj, descriptors));
+              
+              if (arrayVektor && arrayVektor.length > 0) {
+                  var descriptors = arrayVektor.map(function(v) { return new Float32Array(v); });
+                  labeledDescriptors.push(new faceapi.LabeledFaceDescriptors(j.nama + "|" + j.ktj, descriptors));
+              }
             } catch (e) { console.log("Gagal membaca satu jemaat"); }
           }
         }
 
         if (labeledDescriptors.length > 0) {
-          // Tingkat toleransi kecocokan wajah (0.45 sangat baik)
-          faceMatcher = new faceapi.FaceMatcher(labeledDescriptors, 0.45);
+          // PERBAIKAN: Toleransi diubah ke 0.50 agar lebih mudah mengenali lintas kamera (HP vs Laptop)
+          faceMatcher = new faceapi.FaceMatcher(labeledDescriptors, 0.50);
           status.innerText = "✅ Sistem Siap! Silakan berdiri di depan kamera.";
           status.style.color = "#34D399";
           mesinAktif = true;
           requestAnimationFrame(loopPemindaian);
         } else {
-          status.innerText = "⚠️ Database terbaca tapi format wajah salah.";
+          status.innerText = "⚠️ Database terbaca tapi gembok wajah gagal dibuka.";
+          status.style.color = "#FACC15";
         }
       } catch (err) {
         status.innerText = "❌ Terjadi Kesalahan: " + err.message;
@@ -133,7 +138,7 @@
         }
 
         try {
-          var deteksi = await faceapi.detectSingleFace(video, new faceapi.TinyFaceDetectorOptions({ inputSize: 416, scoreThreshold: 0.5 }))
+          var deteksi = await faceapi.detectSingleFace(video, new faceapi.TinyFaceDetectorOptions({ inputSize: 416, scoreThreshold: 0.45 }))
                                      .withFaceLandmarks(true)
                                      .withFaceDescriptor();
 
@@ -144,7 +149,6 @@
             var resized = faceapi.resizeResults(deteksi, dims);
             var hasilCocok = faceMatcher.findBestMatch(deteksi.descriptor);
             
-            // Jeda 4 detik setelah berhasil agar nama tidak muncul terus menerus
             var now = performance.now();
             if (now - terakhirAbsen > 4000) { 
               
@@ -157,13 +161,11 @@
                 var panel = document.getElementById('panelBerhasil');
                 panel.style.display = 'block';
                 
-                // Kotak Hijau Sukses
                 var drawBoxSukses = new faceapi.draw.DrawBox(resized.detection.box, { label: pisah[0], boxColor: '#10B981', lineWidth: 4 });
                 drawBoxSukses.draw(cv);
 
                 setTimeout(function() { panel.style.display = 'none'; }, 3500);
               } else {
-                // Kotak Merah Gagal
                 var drawBoxGagal = new faceapi.draw.DrawBox(resized.detection.box, { label: "Tidak Dikenali", boxColor: '#EF4444', lineWidth: 4 });
                 drawBoxGagal.draw(cv);
               }
