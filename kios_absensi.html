@@ -9,12 +9,9 @@
   <style>
     body { margin: 0; background: #0F172A; color: white; font-family: 'Plus Jakarta Sans', sans-serif; display: flex; flex-direction: column; align-items: center; height: 100vh; overflow: hidden; }
     .header { width: 100%; padding: 20px; background: #1E293B; text-align: center; font-size: 24px; font-weight: 800; border-bottom: 4px solid #059669; z-index: 10; }
-    
     .kamera-container { position: relative; margin-top: 40px; border: 8px solid #334155; border-radius: 16px; overflow: hidden; width: 90vw; max-width: 640px; height: 60vh; max-height: 480px; background: #000; box-shadow: 0 10px 30px rgba(0,0,0,0.5); display: flex; justify-content: center; align-items: center; }
-    
     video#videoCam, canvas#cvOverlay { position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: contain; }
     canvas#cvOverlay { z-index: 5; pointer-events: none; }
-    
     .mirror { transform: scaleX(-1); }
     #statusTeks { margin-top: 20px; font-size: 16px; font-weight: 700; color: #FACC15; text-align: center; padding: 0 15px; z-index: 10; }
     
@@ -27,12 +24,10 @@
 <body>
 
   <div class="header">KIOS ABSENSI GEREJA</div>
-  
   <div class="kamera-container">
     <video id="videoCam" autoplay muted playsinline class="mirror"></video>
     <canvas id="cvOverlay"></canvas>
   </div>
-
   <div id="statusTeks">⏳ Mengunduh AI & Menyinkronkan Database Gereja...</div>
 
   <div class="kartu-berhasil" id="panelBerhasil">
@@ -46,67 +41,47 @@
     var MODEL_URL = 'https://cdn.jsdelivr.net/npm/@vladmandic/face-api/model/';
     var KUNCI_RAHASIA = 'GBI_FACE_ID_KEY_2026';
     
-    var faceMatcher = null;
-    var mesinAktif = false;
-    var terakhirAbsen = 0; 
-    var isProcessingAI = false; 
+    var faceMatcher = null, mesinAktif = false, terakhirAbsen = 0, isProcessingAI = false; 
 
-    // PERBAIKAN: Rumus Pembuka Sandi Tanpa "escape()" yang merusak data
     function dekripsiString(teksBase64) {
       try {
         var teksXor = decodeURIComponent(atob(teksBase64));
         var out = [];
-        for (var i = 0; i < teksXor.length; i++) {
-            out.push(String.fromCharCode(teksXor.charCodeAt(i) ^ KUNCI_RAHASIA.charCodeAt(i % KUNCI_RAHASIA.length)));
-        }
+        for (var i = 0; i < teksXor.length; i++) out.push(String.fromCharCode(teksXor.charCodeAt(i) ^ KUNCI_RAHASIA.charCodeAt(i % KUNCI_RAHASIA.length)));
         return out.join('');
       } catch (e) { return "[]"; }
     }
 
     window.onload = async function() {
       var status = document.getElementById('statusTeks');
-      
       try {
-        var stream = await navigator.mediaDevices.getUserMedia({ 
-          video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 } } 
-        });
+        var stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false });
         document.getElementById('videoCam').srcObject = stream;
 
-        await Promise.all([
-          faceapi.nets.tinyFaceDetector.loadFromUri(MODEL_URL),
-          faceapi.nets.faceLandmark68TinyNet.loadFromUri(MODEL_URL),
-          faceapi.nets.faceRecognitionNet.loadFromUri(MODEL_URL)
-        ]);
-
+        await Promise.all([ faceapi.nets.tinyFaceDetector.loadFromUri(MODEL_URL), faceapi.nets.faceLandmark68TinyNet.loadFromUri(MODEL_URL), faceapi.nets.faceRecognitionNet.loadFromUri(MODEL_URL) ]);
         status.innerText = "⏳ Mengambil data wajah dari Google Sheets...";
 
         var response = await fetch(APP_SCRIPT_URL + "?action=ambil_data_wajah");
         var dataJemaat = await response.json();
-
-        if (dataJemaat.length === 0) {
-          status.innerText = "⚠️ Belum ada jemaat yang terdaftar di database.";
-          return;
-        }
+        if (dataJemaat.length === 0) { status.innerText = "⚠️ Belum ada jemaat yang terdaftar di database."; return; }
 
         var labeledDescriptors = [];
         for (var i = 0; i < dataJemaat.length; i++) {
           var j = dataJemaat[i];
           if (j.vektor) {
             try {
-              // Jika datanya masih di-sandi, buka sandinya dengan rumus yang benar
               var arrayVektor = (typeof j.vektor === 'string') ? JSON.parse(dekripsiString(j.vektor)) : j.vektor;
-              
               if (arrayVektor && arrayVektor.length > 0) {
                   var descriptors = arrayVektor.map(function(v) { return new Float32Array(v); });
                   labeledDescriptors.push(new faceapi.LabeledFaceDescriptors(j.nama + "|" + j.ktj, descriptors));
               }
-            } catch (e) { console.log("Gagal membaca satu jemaat"); }
+            } catch (e) {}
           }
         }
 
         if (labeledDescriptors.length > 0) {
-          // PERBAIKAN: Toleransi diubah ke 0.50 agar lebih mudah mengenali lintas kamera (HP vs Laptop)
-          faceMatcher = new faceapi.FaceMatcher(labeledDescriptors, 0.50);
+          // PERBAIKAN 1: Toleransi dinaikkan jadi 0.55 agar lebih pemaaf (bisa lepas/pakai kacamata)
+          faceMatcher = new faceapi.FaceMatcher(labeledDescriptors, 0.55);
           status.innerText = "✅ Sistem Siap! Silakan berdiri di depan kamera.";
           status.style.color = "#34D399";
           mesinAktif = true;
@@ -131,39 +106,30 @@
       
       if (video.readyState >= 2 && video.videoWidth > 0) {
         var dims = { width: video.videoWidth, height: video.videoHeight };
-        
-        if (cv.width !== dims.width || cv.height !== dims.height) {
-            cv.width = dims.width;
-            cv.height = dims.height;
-        }
+        if (cv.width !== dims.width || cv.height !== dims.height) { cv.width = dims.width; cv.height = dims.height; }
 
         try {
-          var deteksi = await faceapi.detectSingleFace(video, new faceapi.TinyFaceDetectorOptions({ inputSize: 416, scoreThreshold: 0.45 }))
-                                     .withFaceLandmarks(true)
-                                     .withFaceDescriptor();
-
+          // PERBAIKAN 2: Dibuat lebih sensitif (0.40) agar mengenali dari jarak yang sedikit lebih jauh
+          var deteksi = await faceapi.detectSingleFace(video, new faceapi.TinyFaceDetectorOptions({ inputSize: 416, scoreThreshold: 0.40 })).withFaceLandmarks(true).withFaceDescriptor();
           var ctx = cv.getContext('2d');
           ctx.clearRect(0, 0, cv.width, cv.height);
 
           if (deteksi) {
             var resized = faceapi.resizeResults(deteksi, dims);
             var hasilCocok = faceMatcher.findBestMatch(deteksi.descriptor);
-            
             var now = performance.now();
+            
             if (now - terakhirAbsen > 4000) { 
-              
               if (hasilCocok.label !== 'unknown') {
                 terakhirAbsen = now;
                 var pisah = hasilCocok.label.split('|');
                 document.getElementById('namaJemaatLabel').innerText = pisah[0];
                 document.getElementById('ktjLabel').innerText = pisah[1];
-                
                 var panel = document.getElementById('panelBerhasil');
                 panel.style.display = 'block';
                 
                 var drawBoxSukses = new faceapi.draw.DrawBox(resized.detection.box, { label: pisah[0], boxColor: '#10B981', lineWidth: 4 });
                 drawBoxSukses.draw(cv);
-
                 setTimeout(function() { panel.style.display = 'none'; }, 3500);
               } else {
                 var drawBoxGagal = new faceapi.draw.DrawBox(resized.detection.box, { label: "Tidak Dikenali", boxColor: '#EF4444', lineWidth: 4 });
@@ -173,7 +139,6 @@
           }
         } catch (e) {}
       }
-      
       isProcessingAI = false;
       requestAnimationFrame(loopPemindaian); 
     }
