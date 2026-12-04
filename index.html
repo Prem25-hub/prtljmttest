@@ -10,15 +10,11 @@
     * { box-sizing: border-box; }
     body { margin: 0; padding: 0; font-family: 'Plus Jakarta Sans', sans-serif; background: #0F172A; color: #F8FAFC; overflow: hidden; }
     
+    /* SETTING CSS YANG SUDAH TERBUKTI BERHASIL DI VIDEO 10.52 */
     .stage-wrap { position: absolute; top: 0; left: 0; width: 100vw; height: 100vh; z-index: 1; display: flex; justify-content: center; align-items: center; overflow: hidden; background: #000; }
+    video#videoCam { width: 100%; height: 100%; object-fit: contain; }
+    canvas#cvOverlay { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; object-fit: contain; }
     
-    /* Pengaturan Kamera Anti-Zoom yang Terbukti Berhasil */
-    video#videoCam, canvas#cvOverlay { 
-      position: absolute; top: 0; left: 0; 
-      width: 100%; height: 100%; 
-      object-fit: contain; 
-    }
-    canvas#cvOverlay { z-index: 5; pointer-events: none; }
     .mirror { transform: scaleX(-1); }
 
     .top-panel { position: absolute; top: 20px; left: 20px; right: 20px; z-index: 10; background: rgba(15, 23, 42, 0.9); border: 1px solid rgba(51, 65, 85, 0.5); border-radius: 16px; padding: 16px; text-align: center; box-shadow: 0 4px 20px rgba(0,0,0,0.5); }
@@ -70,7 +66,7 @@
     var ktjJemaat = "", namaJemaat = "Jemaat";
     var aiSiap = false, modeRegistrasiAktif = false, stepFaceId = 0;
     var dataVektorSementara = [], waktuTahanPosisi = 0, arahTolehPertama = 0;
-    var ctxAudio = null, arahKamera = 'user', streamKamera = null, isProcessingAI = false; 
+    var ctxAudio = null, arahKamera = 'user', streamKamera = null; 
 
     window.onload = async function() {
       var urlParams = new URLSearchParams(window.location.search);
@@ -93,6 +89,7 @@
       var video = document.getElementById('videoCam');
       if (streamKamera) streamKamera.getTracks().forEach(t => t.stop());
       try {
+        // SETTING KAMERA YANG TERBUKTI BERHASIL DI VIDEO 10.52
         streamKamera = await navigator.mediaDevices.getUserMedia({ video: { facingMode: arahKamera, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false });
         video.srcObject = streamKamera;
         if (arahKamera === 'user') video.classList.add('mirror');
@@ -109,6 +106,8 @@
         document.getElementById('statusAi').innerText = '✅ Kamera Siap! Silakan mulai.';
         document.getElementById('statusAi').style.color = '#34D399';
         document.getElementById('btnMulai').style.display = 'block';
+        
+        // Cukup panggil 1 kali di awal, loop akan berjalan sendiri secara estafet
         requestAnimationFrame(loopUtamaMobile);
       } catch (err) {}
     }
@@ -164,8 +163,6 @@
 
     async function loopUtamaMobile() {
       if (!aiSiap) return;
-      if (isProcessingAI) { requestAnimationFrame(loopUtamaMobile); return; }
-      isProcessingAI = true;
 
       var video = document.getElementById('videoCam');
       var cv = document.getElementById('cvOverlay');
@@ -173,14 +170,20 @@
 
       if (video.readyState >= 2 && video.videoWidth > 0) {
         var dims = { width: video.videoWidth, height: video.videoHeight };
-        faceapi.matchDimensions(cv, dims);
-        var ctx = cv.getContext('2d');
-        ctx.clearRect(0, 0, cv.width, cv.height);
+        
+        // Mencegah HP mereset kanvas jika ukurannya tidak berubah
+        if (cv.width !== dims.width || cv.height !== dims.height) {
+            cv.width = dims.width;
+            cv.height = dims.height;
+        }
 
         try {
-          // Input Size kembali ke 416 (Kualitas deteksi terbaik)
+          // AI MENUNGGU (AWAIT) DI SINI SAMPAI SELESAI
           var deteksi = await faceapi.detectAllFaces(video, new faceapi.TinyFaceDetectorOptions({ inputSize: 416, scoreThreshold: 0.45 })).withFaceLandmarks(true).withFaceDescriptors();
           var resized = faceapi.resizeResults(deteksi, dims);
+
+          var ctx = cv.getContext('2d');
+          ctx.clearRect(0, 0, cv.width, cv.height);
 
           if (modeRegistrasiAktif) {
             var cx = cv.width / 2;
@@ -193,35 +196,25 @@
             var rKuning = R + 25;
             var rHijau = R;
 
-            // ==============================================================
-            // ANTI-CRASH: Hapus Shadow 100%. Ganti dengan Outline Hitam Tebal
-            // Ini sangat ringan untuk GPU HP dan dijamin langsung terlihat!
-            // ==============================================================
-            ctx.lineWidth = 16;
-            ctx.strokeStyle = 'rgba(0,0,0,0.8)'; // Garis dasar hitam pekat
-            ctx.beginPath(); ctx.arc(cx, cy, rKuning, 0, Math.PI * 2); ctx.stroke();
-            
-            ctx.lineWidth = 20;
-            ctx.beginPath(); ctx.arc(cx, cy, rHijau, 0, Math.PI * 2); ctx.stroke();
-
-            // 1. BAR KUNING (Progres Utama)
-            ctx.lineWidth = 10;
+            // 1. BAR KUNING
+            ctx.lineWidth = 14; // Dibuat sangat tebal
             for (var i = 0; i < 5; i++) {
               ctx.beginPath();
               ctx.arc(cx, cy, rKuning, (i * 72 - 85) * Math.PI / 180, ((i + 1) * 72 - 95) * Math.PI / 180);
-              ctx.strokeStyle = (i < stepFaceId) ? '#FACC15' : 'rgba(255, 255, 255, 0.6)';
+              // Pakai Abu-abu Pekat sebagai background agar langsung terlihat walau tanpa latar hitam
+              ctx.strokeStyle = (i < stepFaceId) ? '#FACC15' : '#475569';
               ctx.stroke();
             }
 
-            // 2. BAR HIJAU (Progres Menahan)
-            ctx.lineWidth = 14;
+            // 2. BAR HIJAU
+            ctx.lineWidth = 18; // Sangat tebal
             ctx.beginPath(); ctx.arc(cx, cy, rHijau, 0, Math.PI * 2);
-            ctx.strokeStyle = 'rgba(255, 255, 255, 0.3)'; 
+            ctx.strokeStyle = '#334155'; // Abu-abu gelap pekat
             ctx.stroke();
             
             if (persenTahan > 0) {
               ctx.beginPath(); ctx.arc(cx, cy, rHijau, -Math.PI / 2, -Math.PI / 2 + (Math.PI * 2 * persenTahan));
-              ctx.strokeStyle = '#10B981'; 
+              ctx.strokeStyle = '#10B981'; // Hijau Solid
               ctx.stroke();
             }
 
@@ -256,7 +249,10 @@
           }
         } catch (e) {}
       }
-      isProcessingAI = false; requestAnimationFrame(loopUtamaMobile);
+      
+      // SOLUSI KEDIP: Pemanggilan loop selanjutnya HANYA terjadi SETELAH semua proses di atas selesai!
+      // Jadi tidak akan pernah ada proses yang bertabrakan.
+      requestAnimationFrame(loopUtamaMobile);
     }
   </script>
 </body>
